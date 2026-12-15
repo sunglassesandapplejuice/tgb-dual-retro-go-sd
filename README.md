@@ -59,6 +59,7 @@ Install on the SD card:
 
 Arrows = D-pad, `Z`/`X` = B/A, Enter = Start, Shift = Select,
 `A`/`S` = Y/X. `F1` / `F2` = save / load state (`./host_saves/`).
+Cart SRAM is loaded on startup and written on exit to `./host_saves/`.
 
 On macOS, if `pkg-config sdl2` fails:
 

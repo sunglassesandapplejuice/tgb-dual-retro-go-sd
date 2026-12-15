@@ -78,10 +78,12 @@ static int32_t settings_palette;
 static int32_t settings_gb_system = -1;
 static state_handler_t host_load_state_cb;
 static state_handler_t host_save_state_cb;
+static sram_save_handler_t host_sram_save_cb;
 static const int host_default_slot = 0;
 
 bool odroid_system_emu_load_state(int slot);
 bool odroid_system_emu_save_state(int slot);
+static void host_save_sram(void);
 
 /* Tiny 8x8 font for ASCII 32..127 (bit0 = left). */
 static const uint8_t font8x8_basic[96][8] = {
@@ -248,8 +250,10 @@ int host_poll_events(void)
 
 static void host_maybe_quit(void)
 {
-    if (quit_requested)
+    if (quit_requested) {
+        host_save_sram();
         exit(0);
+    }
 }
 
 /* --- LCD ------------------------------------------------------------------ */
@@ -281,11 +285,39 @@ void *lcd_get_inactive_buffer(void)
     return active_framebuffer ? framebuffer1 : framebuffer2;
 }
 
+static void host_maybe_dump_frame(const uint16_t *fb)
+{
+    const char *path = getenv("HOST_DUMP_PATH");
+    const char *fstr = getenv("HOST_DUMP_FRAME");
+    if (!path || !fstr)
+        return;
+    uint32_t target = (uint32_t)strtoul(fstr, NULL, 10);
+    if (frame_counter != target)
+        return;
+
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fprintf(f, "P6\n%d %d\n255\n", GW_LCD_WIDTH, GW_LCD_HEIGHT);
+        for (int i = 0; i < GW_LCD_WIDTH * GW_LCD_HEIGHT; i++) {
+            uint16_t p = fb[i];
+            uint8_t r = (uint8_t)(((p >> 11) & 0x1F) * 255 / 31);
+            uint8_t g = (uint8_t)(((p >> 5)  & 0x3F) * 255 / 63);
+            uint8_t b = (uint8_t)((p & 0x1F) * 255 / 31);
+            fputc(r, f);
+            fputc(g, f);
+            fputc(b, f);
+        }
+        fclose(f);
+    }
+    quit_requested = 1;
+}
+
 void lcd_swap(void)
 {
+    const uint16_t *fb = (const uint16_t *)lcd_get_active_buffer();
     host_poll_events();
-    host_platform_present_rgb565((const uint16_t *)lcd_get_active_buffer(),
-                                 GW_LCD_WIDTH, GW_LCD_HEIGHT);
+    host_platform_present_rgb565(fb, GW_LCD_WIDTH, GW_LCD_HEIGHT);
+    host_maybe_dump_frame(fb);
     active_framebuffer ^= 1;
     frame_counter++;
     host_maybe_quit();
@@ -623,11 +655,42 @@ void odroid_overlay_alert(const char *text) { (void)text; }
 uint8_t *odroid_overlay_cache_file_in_flash(const char *file_path, uint32_t *file_size_p,
                                             bool byte_swap)
 {
-    (void)file_path;
+    FILE *f;
+    long sz;
+    uint8_t *buf;
     (void)byte_swap;
+
     if (file_size_p)
         *file_size_p = 0;
-    return NULL;
+    if (!file_path)
+        return NULL;
+    f = fopen(file_path, "rb");
+    if (!f)
+        return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return NULL;
+    }
+    sz = ftell(f);
+    if (sz < 0) {
+        fclose(f);
+        return NULL;
+    }
+    rewind(f);
+    buf = (uint8_t *)malloc((size_t)sz);
+    if (!buf) {
+        fclose(f);
+        return NULL;
+    }
+    if (fread(buf, 1, (size_t)sz, f) != (size_t)sz) {
+        free(buf);
+        fclose(f);
+        return NULL;
+    }
+    fclose(f);
+    if (file_size_p)
+        *file_size_p = (uint32_t)sz;
+    return buf;
 }
 
 uint8_t *odroid_overlay_cache_file_in_flash_cancellable(const char *file_path,
@@ -701,8 +764,9 @@ void odroid_system_emu_init(state_handler_t load_cb, state_handler_t save_cb,
 {
     host_load_state_cb = load_cb;
     host_save_state_cb = save_cb;
+    host_sram_save_cb = sram_save_cb;
     (void)screenshot_cb; (void)shutdown_cb;
-    (void)sleep_post_wakeup_cb; (void)sram_save_cb; (void)cheat_update_cb;
+    (void)sleep_post_wakeup_cb; (void)cheat_update_cb;
 }
 
 static void host_sanitize_stem(char *dst, size_t dst_sz, const char *name)
@@ -745,6 +809,15 @@ static int host_ensure_save_dir(void)
         return 0;
     perror("host: mkdir host_saves");
     return -1;
+}
+
+static void host_save_sram(void)
+{
+    if (!host_sram_save_cb)
+        return;
+    if (host_ensure_save_dir() != 0)
+        return;
+    host_sram_save_cb();
 }
 
 bool odroid_system_emu_load_state(int slot)
@@ -867,11 +940,24 @@ bool lcd_sleep_while_swap_pending(void)
 
 odroid_display_scaling_t odroid_display_get_scaling_mode(void)
 {
+    const char *s = getenv("HOST_SCALING");
+    if (s) {
+        if (strcmp(s, "off") == 0)    return ODROID_DISPLAY_SCALING_OFF;
+        if (strcmp(s, "fit") == 0)    return ODROID_DISPLAY_SCALING_FIT;
+        if (strcmp(s, "full") == 0)   return ODROID_DISPLAY_SCALING_FULL;
+        if (strcmp(s, "custom") == 0) return ODROID_DISPLAY_SCALING_CUSTOM;
+    }
     return ODROID_DISPLAY_SCALING_FIT;
 }
 
 odroid_display_filter_t odroid_display_get_filter_mode(void)
 {
+    const char *f = getenv("HOST_FILTER");
+    if (f) {
+        if (strcmp(f, "off") == 0)   return ODROID_DISPLAY_FILTER_OFF;
+        if (strcmp(f, "sharp") == 0) return ODROID_DISPLAY_FILTER_SHARP;
+        if (strcmp(f, "soft") == 0)  return ODROID_DISPLAY_FILTER_SOFT;
+    }
     return ODROID_DISPLAY_FILTER_OFF;
 }
 
