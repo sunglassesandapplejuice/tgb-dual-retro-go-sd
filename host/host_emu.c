@@ -281,11 +281,39 @@ void *lcd_get_inactive_buffer(void)
     return active_framebuffer ? framebuffer1 : framebuffer2;
 }
 
+static void host_maybe_dump_frame(const uint16_t *fb)
+{
+    const char *path = getenv("HOST_DUMP_PATH");
+    const char *fstr = getenv("HOST_DUMP_FRAME");
+    if (!path || !fstr)
+        return;
+    uint32_t target = (uint32_t)strtoul(fstr, NULL, 10);
+    if (frame_counter != target)
+        return;
+
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fprintf(f, "P6\n%d %d\n255\n", GW_LCD_WIDTH, GW_LCD_HEIGHT);
+        for (int i = 0; i < GW_LCD_WIDTH * GW_LCD_HEIGHT; i++) {
+            uint16_t p = fb[i];
+            uint8_t r = (uint8_t)(((p >> 11) & 0x1F) * 255 / 31);
+            uint8_t g = (uint8_t)(((p >> 5)  & 0x3F) * 255 / 63);
+            uint8_t b = (uint8_t)((p & 0x1F) * 255 / 31);
+            fputc(r, f);
+            fputc(g, f);
+            fputc(b, f);
+        }
+        fclose(f);
+    }
+    quit_requested = 1;
+}
+
 void lcd_swap(void)
 {
+    const uint16_t *fb = (const uint16_t *)lcd_get_active_buffer();
     host_poll_events();
-    host_platform_present_rgb565((const uint16_t *)lcd_get_active_buffer(),
-                                 GW_LCD_WIDTH, GW_LCD_HEIGHT);
+    host_platform_present_rgb565(fb, GW_LCD_WIDTH, GW_LCD_HEIGHT);
+    host_maybe_dump_frame(fb);
     active_framebuffer ^= 1;
     frame_counter++;
     host_maybe_quit();
@@ -867,11 +895,24 @@ bool lcd_sleep_while_swap_pending(void)
 
 odroid_display_scaling_t odroid_display_get_scaling_mode(void)
 {
+    const char *s = getenv("HOST_SCALING");
+    if (s) {
+        if (strcmp(s, "off") == 0)    return ODROID_DISPLAY_SCALING_OFF;
+        if (strcmp(s, "fit") == 0)    return ODROID_DISPLAY_SCALING_FIT;
+        if (strcmp(s, "full") == 0)   return ODROID_DISPLAY_SCALING_FULL;
+        if (strcmp(s, "custom") == 0) return ODROID_DISPLAY_SCALING_CUSTOM;
+    }
     return ODROID_DISPLAY_SCALING_FIT;
 }
 
 odroid_display_filter_t odroid_display_get_filter_mode(void)
 {
+    const char *f = getenv("HOST_FILTER");
+    if (f) {
+        if (strcmp(f, "off") == 0)   return ODROID_DISPLAY_FILTER_OFF;
+        if (strcmp(f, "sharp") == 0) return ODROID_DISPLAY_FILTER_SHARP;
+        if (strcmp(f, "soft") == 0)  return ODROID_DISPLAY_FILTER_SOFT;
+    }
     return ODROID_DISPLAY_FILTER_OFF;
 }
 
