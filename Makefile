@@ -131,10 +131,12 @@ clean::
 RELEASE_VERSION ?= v1.5
 DOCKER_REPOSITORY ?= sylverb/retro-go-sd-builder
 DOCKER_IMAGE ?= $(DOCKER_REPOSITORY):$(RELEASE_VERSION)
+# Override to use podman: make docker DOCKER=podman
+DOCKER ?= docker
 
 DOCKER_TTY_FLAG := $(shell if [ -t 0 ]; then echo -it; else echo; fi)
 DOCKER_USER := $(shell id -u):$(shell id -g)
-DOCKER_RUN := docker run --rm $(DOCKER_TTY_FLAG) \
+DOCKER_RUN := $(DOCKER) run --rm $(DOCKER_TTY_FLAG) \
 	--user $(DOCKER_USER) \
 	-v "$(CURDIR):/opt/workdir" \
 	-w /opt/workdir \
@@ -142,11 +144,11 @@ DOCKER_RUN := docker run --rm $(DOCKER_TTY_FLAG) \
 
 docker:
 	$(V)$(ECHO) "[ DOCKER ]" $(DOCKER_IMAGE) "PROJECT_KIND=$(PROJECT_KIND)"
-	$(V)$(DOCKER_RUN) make --no-print-directory -j$$(nproc) PROJECT_KIND=$(PROJECT_KIND)
+	$(V)$(DOCKER_RUN) sh -c 'exec make --no-print-directory -j$$(nproc) PROJECT_KIND=$(PROJECT_KIND)'
 
 docker_pull:
 	$(V)$(ECHO) "[ PULL ]" $(DOCKER_IMAGE)
-	$(V)docker pull $(DOCKER_IMAGE)
+	$(V)$(DOCKER) pull $(DOCKER_IMAGE)
 
 docker_shell:
 	$(DOCKER_RUN) bash
