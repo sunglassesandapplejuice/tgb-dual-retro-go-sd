@@ -1,3 +1,8 @@
+# Experiments?
+My fork of Sylver's upstream, but just to try out things. Not looking to offer a distinct build. Sylver's builds should stay the reference. 
+
+I'm trying things in there, opening PRs upstream when it makes sense.
+
 # TGB Dual — Retro-Go SD Core
 
 Standalone **Game Boy / Game Boy Color** dynamic core for
