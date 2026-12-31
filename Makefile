@@ -4,6 +4,7 @@
 #   make host             — Linux/macOS SDL binary (same sources)
 #   make host HOST_SDL=3  — same with SDL3
 #   make test             — build regression binary + run suite
+#   make APU_PROFILE=1    — device build that logs APU cycle counts to /apuprof.txt
 #   make docker           — same build inside Docker (no host toolchain)
 #   make docker_shell     — interactive shell in the builder image
 #
@@ -75,7 +76,21 @@ else
 $(error PROJECT_KIND must be 'core' (got '$(PROJECT_KIND)'))
 endif
 
+# Device-only APU profiler, see src/porting/apu_profile.cpp.
+APU_PROFILE ?= 0
+ifeq ($(APU_PROFILE),1)
+CORE_CXX_SOURCES += $(CORE_PORTING)/apu_profile.cpp
+CORE_LDLIBS += -Wl,--wrap=_ZN2gb3runEv,--wrap=_ZN3apu4readEt,--wrap=_ZN3apu5writeEthi,--wrap=core_common_emu_frame_loop
+endif
+# Relink when APU_PROFILE changes.
+APU_PROFILE_STAMP := $(BUILD_DIR)/apu_profile.stamp
+CORE_ELF_EXTRA_DEPS += $(APU_PROFILE_STAMP)
+
 include $(GNW_CORE_SDK)/Makefile
+
+.PHONY: FORCE
+$(APU_PROFILE_STAMP): FORCE | $(BUILD_DIR)
+	$(V)echo '$(APU_PROFILE)' | cmp -s - $@ || echo '$(APU_PROFILE)' > $@
 
 PACK_CORE := $(GNW_CORE_SDK)/tools/pack_core.py
 
@@ -145,7 +160,7 @@ DOCKER_RUN := $(DOCKER) run --rm $(DOCKER_TTY_FLAG) \
 
 docker:
 	$(V)$(ECHO) "[ DOCKER ]" $(DOCKER_IMAGE) "PROJECT_KIND=$(PROJECT_KIND)"
-	$(V)$(DOCKER_RUN) sh -c 'exec make --no-print-directory -j$$(nproc) PROJECT_KIND=$(PROJECT_KIND)'
+	$(V)$(DOCKER_RUN) sh -c 'exec make --no-print-directory -j$$(nproc) PROJECT_KIND=$(PROJECT_KIND) APU_PROFILE=$(APU_PROFILE)'
 
 docker_pull:
 	$(V)$(ECHO) "[ PULL ]" $(DOCKER_IMAGE)
