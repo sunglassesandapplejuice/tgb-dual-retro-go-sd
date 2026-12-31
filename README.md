@@ -73,6 +73,15 @@ export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 against its baseline. ROMs are looked up in `$TGB_ROM_ROOT` (default `~/roms`).
 See `python3 scripts/regression.py --help`.
 
+## APU accuracy tests
+
+`make test-samesuite` runs the [SameSuite](https://github.com/LIJI32/SameSuite)
+APU tests, whose expected results come from real hardware (CPU-CGB-E). The
+first run downloads the tests and a local RGBDS assembler into
+`build/samesuite`; nothing needs installing (macOS and Linux x86_64). Known
+failures are listed in `tests/samesuite/expected.tsv`; only tests that get
+worse fail the run. See `scripts/samesuite.py --help`.
+
 ## Build notes
 
 - Logos use `--logo-invert` (icons are light-on-dark BMPs).

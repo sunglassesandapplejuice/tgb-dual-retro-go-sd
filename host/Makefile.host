@@ -3,6 +3,7 @@
 #   make host                     # SDL2
 #   make host HOST_SDL=3          # SDL3
 #   make test                     # build regression binary + run suite
+#   make test-samesuite           # APU accuracy tests (SameSuite)
 #   ./tgbdual_host [rom]                    # optional ROM (or HOST_ROM=…)
 #   ./tgbdual_host --system gbc game.gb     # force GB / GBC / SGB
 #   HOST_SYSTEM=sgb ./tgbdual_host game.gb
@@ -88,7 +89,7 @@ HOST_CXX_OBJS := $(addprefix $(HOST_BUILD_DIR)/,$(HOST_CXX_SRCS:.cpp=.o))
 HOST_OBJS     := $(HOST_C_OBJS) $(HOST_CXX_OBJS)
 HOST_DEPS     := $(HOST_OBJS:.o=.d)
 
-.PHONY: host host_clean test
+.PHONY: host host_clean test test-samesuite
 
 host: $(HOST_BIN)
 	$(V)$(ECHO) "[ HOST ]" $(HOST_BIN) "(SDL$(HOST_SDL), PROJECT_KIND=$(PROJECT_KIND))"
@@ -135,6 +136,10 @@ $(HOST_BUILD_DIR)/host/%.o: host/%.cpp
 test:
 	$(V)$(MAKE) host HOST_REGRESS=1
 	$(V)python3 scripts/regression.py run --no-build
+
+test-samesuite:
+	$(V)$(MAKE) host HOST_REGRESS=1
+	$(V)python3 scripts/samesuite.py
 
 host_clean:
 	$(V)rm -rf build/host
