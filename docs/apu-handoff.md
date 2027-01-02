@@ -2,8 +2,8 @@
 
 State on 2027-01-02. Catch-up APU emulation is in place for everything the CPU can
 read, and all 63 SameSuite APU tests we target pass. Sound still comes from the old
-`render()`. Cost on the device is within the limits. Next: make APU writes cheaper,
-then decide whether sound should use the new model. Branch `experiments`, here and in `external/tgbdual-go`.
+`render()`. Cost on the device is within the limits; writes have been made cheaper
+since. Next: profile again, then decide whether sound should use the new model. Branch `experiments`, here and in `external/tgbdual-go`.
 
 ## Done so far
 
@@ -109,15 +109,26 @@ percentages are of a 280 MHz frame, 4.67M cycles.
 | All writes, average per frame, Wario Land II | 0.9k | 4.0k | +3k, 0.1% |
 | Worst whole-emulator frame, Pokémon Yellow | 4517k | 4528k | not in a speech frame |
 
-Within both limits, but speech frames are close to theirs. ITCM use is 43.6 KB of 64.
+Within both limits, but speech frames are close to theirs. ITCM use is 43.9 KB of 64.
+
+These numbers predate the cheaper writes, which have not been profiled yet:
+
+- `NR32`, `NR50` and `NR51` are only stored, so writing them no longer syncs the model.
+  Yellow's speech routine ends in an `NR32` write.
+- `sync()` only counts ticks and handles DIV events. Each channel runs its share in
+  `catch_up()`, when its state is needed. Anything new that reads or changes a
+  channel's timing, or stops it, must call `catch_up()` first.
+
+On the Mac: a write 15.6 to 12 ns, a DIV read 9.4 to 3.1 ns, an idle frame 288 to
+165 ns (the benchmark leaves out `access_clock()` and the sound side).
 
 The profiler's "apu" line includes NR52 reads and writes, but not DIV and PCM reads or
 DIV writes; those only show up in "emu".
 
 ## Next steps
 
-1. **Make writes cheaper** before adding any APU work. Where the 577 extra cycles go
-   has not been measured.
+1. **Profile again**, above all Yellow's speech. If other writes still matter,
+   look at `access_clock()`, which reads up to three opcode bytes per access.
 2. **Decide whether sound should use the new model.** It already has every channel's
    output; `render()` would need it at each sample, which is a different cost.
 
