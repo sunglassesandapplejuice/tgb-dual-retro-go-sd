@@ -146,9 +146,23 @@ def get_rgbds():
     return out
 
 
+def restore_ldh(src):
+    """Encode loads between A and [$FFxx] as ldh, like the original ROMs.
+
+    The expected results were measured on ROMs assembled by older RGBDS
+    versions, which turned `ld [$FFxx], a` (4 cycles) into `ldh` (3 cycles) by
+    default. Current versions do not, which would shift the measurements."""
+    io = r"\[(?:r[A-Z]\w*|\$[fF]{2}[0-9a-fA-F]{2})\]"  # all r* names are $FFxx
+    load = re.compile(rf"\bld(\s+(?:{io}\s*,\s*a|a\s*,\s*{io})(?!\w))")
+    for path in [*src.rglob("*.asm"), *src.rglob("*.inc")]:
+        text = path.read_text()
+        if (fixed := load.sub(r"ldh\1", text)) != text:
+            path.write_text(fixed)
+
+
 def build_roms(commit):
     """Fetch and assemble the pinned commit once; return its directory."""
-    out = WORK_DIR / f"roms-{commit}"
+    out = WORK_DIR / f"roms-{commit}-ldh"
     if out.exists():
         return out
     WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -164,6 +178,7 @@ def build_roms(commit):
                  "--depth", "1", SUITE_URL, commit)
         run_tool("SameSuite download", "git", "-C", src, "checkout", "-q",
                  "FETCH_HEAD")
+        restore_ldh(src)
         env = {**os.environ, "PATH": f"{rgbds}{os.pathsep}{os.environ['PATH']}"}
         run_tool("ROM build", "make", "-C", src, "-j8", env=env)
         src.rename(out)  # only a complete build is kept
