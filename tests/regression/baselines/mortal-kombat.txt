@@ -593,14 +593,14 @@ config: scaling=fit filter=off palette=0 sram=none input=none
 586 s.regs=f9a02f60 cpu.wram=aabe40cc cpu.vram=5aba1110 cpu.clocks=82681da8 s.apu=dac1d50b cpu.bc=0103 cpu.de=812f cpu.hl=801f cpu.sp=dff4 cpu.pc=1003
 587 s.regs=7a8d1158 cpu.wram=e921e0d4 cpu.vram=7edac384 cpu.clocks=99e5932f s.apu=3fa9c571 cpu.af=6650 cpu.bc=0001 cpu.de=8245 cpu.hl=8236 cpu.pc=1004
 588 s.regs=1817cba2 cpu.wram=1d6bb310 cpu.vram=c240bfcd cpu.clocks=4ead2495 s.mbc=d5414aa0 s.apu=260f5fa4 cpu.af=0000 cpu.bc=00be cpu.de=0301 cpu.hl=d885 cpu.pc=6290 cpu.ime=00
-589 s.regs=0aa2a65b cpu.wram=f9899d27 cpu.hram=370726c3 cpu.clocks=56c3f4fb s.apu=ffd1cd3f cpu.bc=00c1 cpu.de=c0ff cpu.hl=d8ac cpu.sp=dfe2 cpu.pc=629a
-590 s.regs=898f9863 cpu.wram=3be3a640 cpu.vram=dfcb1472 cpu.hram=079c232a cpu.clocks=b995e62d s.apu=96d2469e cpu.af=ff00 cpu.bc=00be cpu.de=c000 cpu.hl=d8a9 cpu.sp=dfe4 cpu.pc=6222
-591 pcm=9cb011c3 s.regs=f9546a02 cpu.wram=7f2dfcd1 cpu.hram=75e200d0 cpu.clocks=c9306f29 s.apu=740b0f04 cpu.af=0040 cpu.bc=0013 cpu.de=c003 cpu.hl=69f4 cpu.sp=dfe2 cpu.pc=6419
-592 pcm=a066d747 s.regs=7fa2e2f7 cpu.wram=0607060f cpu.hram=77edc8e5 cpu.clocks=a5c09e0d s.apu=71753a2f cpu.bc=0017 cpu.de=c007 cpu.hl=69fc
-593 pcm=5d1c829d s.regs=ebe107fb cpu.wram=baaea643 cpu.hram=79822563 cpu.clocks=b4042f8d s.apu=351dbea9 cpu.af=0600 cpu.bc=001c cpu.de=800c cpu.hl=6a06 cpu.sp=dfde cpu.pc=6416
-594 pcm=119ef379 s.regs=68cc39c3 cpu.wram=0674ad3e cpu.hram=0ab24973 cpu.clocks=24613282 s.apu=513dee3a cpu.af=0100 cpu.bc=00b7 cpu.de=8100 cpu.hl=d8a1 cpu.sp=dfe6 cpu.pc=620b
-595 pcm=a9aa2ea4 s.regs=0a56e339 cpu.wram=90fb4543 cpu.hram=6e8cbd43 cpu.clocks=2ea128f1 s.apu=d9e119c4 cpu.af=7400 cpu.bc=00ba cpu.de=8200 cpu.hl=d8a4 cpu.sp=dfe4 cpu.pc=6215
-596 pcm=bef2b60c s.regs=18e38ec0 cpu.wram=d39ab833 cpu.hram=7af96caf cpu.clocks=3cdf2641 s.apu=c6c9e5e6 cpu.af=0303 cpu.bc=0006 cpu.de=8203 cpu.hl=7329 cpu.sp=dfe0 cpu.pc=6782
-597 pcm=411a7c1e s.regs=9bceb0f8 cpu.wram=601894c5 cpu.vram=6eb80868 cpu.hram=9a58f484 cpu.clocks=11e4d1b5 s.apu=95a58b7e cpu.af=7400 cpu.bc=00ba cpu.de=9903 cpu.hl=d8a4 cpu.sp=dfe4 cpu.pc=6215
-598 pcm=eed50487 s.regs=eb154299 cpu.wram=4badf75a cpu.hram=a186db53 cpu.clocks=9487ab79 s.apu=c183f95f cpu.de=9907
-599 pcm=ea8357e2 s.regs=6de3ca6c cpu.wram=f35f4546 cpu.hram=044ae192 cpu.clocks=f2678483 s.apu=f2ca5cb2
+589 s.regs=0aa2a65b cpu.wram=f9899d27 cpu.hram=370726c3 cpu.clocks=56c3f4fb s.apu=de610230 cpu.bc=00c1 cpu.de=c0ff cpu.hl=d8ac cpu.sp=dfe2 cpu.pc=629a
+590 s.regs=898f9863 cpu.wram=3be3a640 cpu.vram=dfcb1472 cpu.hram=079c232a cpu.clocks=b995e62d s.apu=b7628991 cpu.af=ff00 cpu.bc=00be cpu.de=c000 cpu.hl=d8a9 cpu.sp=dfe4 cpu.pc=6222
+591 pcm=9cb011c3 s.regs=f9546a02 cpu.wram=7f2dfcd1 cpu.hram=75e200d0 cpu.clocks=c9306f29 s.apu=55bbc00b cpu.af=0040 cpu.bc=0013 cpu.de=c003 cpu.hl=69f4 cpu.sp=dfe2 cpu.pc=6419
+592 pcm=a066d747 s.regs=7fa2e2f7 cpu.wram=0607060f cpu.hram=77edc8e5 cpu.clocks=a5c09e0d s.apu=50c5f520 cpu.bc=0017 cpu.de=c007 cpu.hl=69fc
+593 pcm=5d1c829d s.regs=ebe107fb cpu.wram=baaea643 cpu.hram=79822563 cpu.clocks=b4042f8d s.apu=14ad71a6 cpu.af=0600 cpu.bc=001c cpu.de=800c cpu.hl=6a06 cpu.sp=dfde cpu.pc=6416
+594 pcm=119ef379 s.regs=68cc39c3 cpu.wram=0674ad3e cpu.hram=0ab24973 cpu.clocks=24613282 s.apu=708d2135 cpu.af=0100 cpu.bc=00b7 cpu.de=8100 cpu.hl=d8a1 cpu.sp=dfe6 cpu.pc=620b
+595 pcm=a9aa2ea4 s.regs=0a56e339 cpu.wram=90fb4543 cpu.hram=6e8cbd43 cpu.clocks=2ea128f1 s.apu=f851d6cb cpu.af=7400 cpu.bc=00ba cpu.de=8200 cpu.hl=d8a4 cpu.sp=dfe4 cpu.pc=6215
+596 pcm=bef2b60c s.regs=18e38ec0 cpu.wram=d39ab833 cpu.hram=7af96caf cpu.clocks=3cdf2641 s.apu=e7792ae9 cpu.af=0303 cpu.bc=0006 cpu.de=8203 cpu.hl=7329 cpu.sp=dfe0 cpu.pc=6782
+597 pcm=411a7c1e s.regs=9bceb0f8 cpu.wram=601894c5 cpu.vram=6eb80868 cpu.hram=9a58f484 cpu.clocks=11e4d1b5 s.apu=b4154471 cpu.af=7400 cpu.bc=00ba cpu.de=9903 cpu.hl=d8a4 cpu.sp=dfe4 cpu.pc=6215
+598 pcm=eed50487 s.regs=eb154299 cpu.wram=4badf75a cpu.hram=a186db53 cpu.clocks=9487ab79 s.apu=e0333650 cpu.de=9907
+599 pcm=ea8357e2 s.regs=6de3ca6c cpu.wram=f35f4546 cpu.hram=044ae192 cpu.clocks=f2678483 s.apu=d37a93bd
