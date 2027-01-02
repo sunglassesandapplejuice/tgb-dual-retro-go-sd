@@ -2,8 +2,8 @@
 
 State on 2027-01-02. Catch-up APU emulation is in place for everything the CPU can
 read, and all 63 SameSuite APU tests we target pass. Sound still comes from the old
-`render()`. Cost on the device is within the limits; writes have been made cheaper
-since. Next: profile again, then decide whether sound should use the new model. Branch `experiments`, here and in `external/tgbdual-go`.
+`render()`. Cost on the device is well within the limits. Next: move sound to the new
+model, see [apu-sound-design.md](apu-sound-design.md). Branch `experiments`, here and in `external/tgbdual-go`.
 
 ## Done so far
 
@@ -97,21 +97,22 @@ Known gaps:
 
 ## Cost of the model
 
-Measured on the device on 2027-01-02 (340 MHz), against the 2027-01-01 logs. Cycles;
-percentages are of a 280 MHz frame, 4.67M cycles.
+Measured on the device (340 MHz) on 2027-01-01 (no model), then twice on 2027-01-02:
+first version, and cheaper writes. Cycles; the last column compares with no model, as a
+percentage of a 280 MHz frame (4.67M cycles).
 
-| | Before | After | Change |
-|---|---|---|---|
-| Write, Pokémon Yellow speech frame (391 writes) | 160 | 737 | +577 per write |
-| Same frame, worst APU | 447k | 688k | +242k, 5.2% (limit 6%) |
-| Same 300 frames, whole emulator, average | 2188k | 2253k | +65k, 1.4% |
-| All writes, average per frame, Donkey Kong Land | 1.0k | 8.4k | +7k, 0.2% (limit 3%) |
-| All writes, average per frame, Wario Land II | 0.9k | 4.0k | +3k, 0.1% |
-| Worst whole-emulator frame, Pokémon Yellow | 4517k | 4528k | not in a speech frame |
+| | No model | First | Now | Increase now |
+|---|---|---|---|---|
+| Pokémon Yellow speech, worst write cost in a frame (391 writes) | 63k | 288k | 116k | 1.1% |
+| Same frames, worst APU | 447k | 688k | 514k | 1.4% (limit 6%) |
+| Same 300 frames, whole emulator, average | 2188k | 2253k | 2219k | 0.7% |
+| All writes, average per frame, Donkey Kong Land | 1.0k | 8.4k | 4.3k | 0.07% (limit 3%) |
+| All writes, average per frame, Wario Land II | 0.9k | 4.0k | 2.8k | 0.04% |
 
-Within both limits, but speech frames are close to theirs. ITCM use is 43.9 KB of 64.
+Scenes were similar, not identical, so averages are approximate; the speech frames
+match (391 writes in every log). ITCM use is 43.9 KB of 64.
 
-These numbers predate the cheaper writes, which have not been profiled yet:
+What keeps writes cheap:
 
 - `NR32`, `NR50` and `NR51` are only stored, so writing them no longer syncs the model.
   Yellow's speech routine ends in an `NR32` write.
@@ -119,18 +120,14 @@ These numbers predate the cheaper writes, which have not been profiled yet:
   `catch_up()`, when its state is needed. Anything new that reads or changes a
   channel's timing, or stops it, must call `catch_up()` first.
 
-On the Mac: a write 15.6 to 12 ns, a DIV read 9.4 to 3.1 ns, an idle frame 288 to
-165 ns (the benchmark leaves out `access_clock()` and the sound side).
-
 The profiler's "apu" line includes NR52 reads and writes, but not DIV and PCM reads or
 DIV writes; those only show up in "emu".
 
 ## Next steps
 
-1. **Profile again**, above all Yellow's speech. If other writes still matter,
-   look at `access_clock()`, which reads up to three opcode bytes per access.
-2. **Decide whether sound should use the new model.** It already has every channel's
-   output; `render()` would need it at each sample, which is a different cost.
+1. **Move sound to the new model**, as proposed in
+   [apu-sound-design.md](apu-sound-design.md). A prototype was about 7 times faster than
+   `render()` on the Mac.
 
 ## SameSuite
 
