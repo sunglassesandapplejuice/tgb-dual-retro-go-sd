@@ -71,12 +71,12 @@ bool tgb_drawFrame = false;
 
 typedef struct __attribute__((packed)) {
     char magic[4];          /* "GBST" */
-    uint16_t version;       /* 1 = v1 with header; no header => v0 legacy */
+    uint16_t version;       /* GB_SAVESTATE_V1 or later; no header => v0 legacy */
     uint16_t flags;         /* reserved */
     uint32_t payload_size;  /* bytes after header */
     uint32_t saved_gb_type; /* gb_type at save time */
     char cart_name[18];
-} gb_savestate_header_v1_t;
+} gb_savestate_header_t;
 
 static const size_t gb_v0_rom_info_off = sizeof(gb_regs) + sizeof(gbc_regs);
 
@@ -99,9 +99,9 @@ static size_t gb_max_payload_size(gb *core)
 {
     size_t a = core->get_state_size_for_type(GB_SAVESTATE_V0, 1);
     size_t b = core->get_state_size_for_type(GB_SAVESTATE_V0, 3);
-    size_t c = core->get_state_size_for_type(GB_SAVESTATE_V1, 1);
-    size_t d = core->get_state_size_for_type(GB_SAVESTATE_V1, 2);
-    size_t e = core->get_state_size_for_type(GB_SAVESTATE_V1, 3);
+    size_t c = core->get_state_size_for_type(GB_SAVESTATE_CURRENT, 1);
+    size_t d = core->get_state_size_for_type(GB_SAVESTATE_CURRENT, 2);
+    size_t e = core->get_state_size_for_type(GB_SAVESTATE_CURRENT, 3);
     size_t m = a > b ? a : b;
     if (c > m) m = c;
     if (d > m) m = d;
@@ -121,11 +121,11 @@ static bool SaveState(const char *savePathName)
     unsigned char *data = (unsigned char *)lcd_get_active_buffer();
     g_gb->save_state_mem((void *)data);
 
-    gb_savestate_header_v1_t hdr;
+    gb_savestate_header_t hdr;
     memcpy(hdr.magic, "GBST", 4);
-    hdr.version = 1;
+    hdr.version = GB_SAVESTATE_CURRENT;
     hdr.flags = 0;
-    hdr.payload_size = (uint32_t)g_gb->get_state_size(GB_SAVESTATE_V1);
+    hdr.payload_size = (uint32_t)g_gb->get_state_size(GB_SAVESTATE_CURRENT);
     hdr.saved_gb_type = (uint32_t)g_gb->get_rom()->get_info()->gb_type;
     memcpy(hdr.cart_name, g_gb->get_rom()->get_info()->cart_name, sizeof(hdr.cart_name));
 
@@ -150,18 +150,19 @@ static bool LoadState(const char *savePathName)
     if (file == NULL)
         return false;
 
-    gb_savestate_header_v1_t hdr;
+    gb_savestate_header_t hdr;
     size_t rh = fread(&hdr, 1, sizeof(hdr), file);
 
-    /* v1: header present. */
-    if (rh == sizeof(hdr) && memcmp(hdr.magic, "GBST", 4) == 0 && hdr.version == 1) {
+    /* v1 and later: header present. */
+    if (rh == sizeof(hdr) && memcmp(hdr.magic, "GBST", 4) == 0 &&
+        hdr.version >= GB_SAVESTATE_V1 && hdr.version <= GB_SAVESTATE_CURRENT) {
         if (memcmp(hdr.cart_name, g_gb->get_rom()->get_info()->cart_name, sizeof(hdr.cart_name)) != 0) {
             fclose(file);
             return false;
         }
 
         /* Size depends on saved gb_type (WRAM/VRAM + optional SGB blob). */
-        size_t expected = g_gb->get_state_size_for_type(GB_SAVESTATE_V1, (int)hdr.saved_gb_type);
+        size_t expected = g_gb->get_state_size_for_type(hdr.version, (int)hdr.saved_gb_type);
         if (hdr.payload_size != expected) {
             fclose(file);
             return false;
@@ -172,7 +173,7 @@ static bool LoadState(const char *savePathName)
         if (n != hdr.payload_size)
             return false;
 
-        if (!g_gb->restore_state_mem((void *)data, GB_SAVESTATE_V1))
+        if (!g_gb->restore_state_mem((void *)data, hdr.version))
             return false;
 
         if (memcmp(hdr.cart_name, g_gb->get_rom()->get_info()->cart_name, sizeof(hdr.cart_name)) != 0)

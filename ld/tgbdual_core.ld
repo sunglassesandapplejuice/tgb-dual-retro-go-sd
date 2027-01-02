@@ -41,6 +41,7 @@ SECTIONS
       build/tgbdual_lcd.o
       build/tgbdual_mbc_gnw.o
       build/tgbdual_apu.o
+      build/tgbdual_apu_model.o
       build/tgbdual_gb.o
       build/tgbdual_sgb.o
       build/gb_scale.o
@@ -84,6 +85,7 @@ SECTIONS
     build/tgbdual_lcd.o(.text*)
     build/tgbdual_mbc_gnw.o(.text*)
     build/tgbdual_apu.o(.text*)
+    build/tgbdual_apu_model.o(.text*)
     build/tgbdual_gb.o(.text*)
     build/tgbdual_sgb.o(.text*)
     build/gb_scale.o(.text*)

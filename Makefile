@@ -27,6 +27,7 @@ CORE_PORTING := src/porting
 
 CORE_CXX_SOURCES := \
 $(CORE_TGBDUAL)/tgbdual_apu.cpp \
+$(CORE_TGBDUAL)/tgbdual_apu_model.cpp \
 $(CORE_TGBDUAL)/tgbdual_cheat.cpp \
 $(CORE_TGBDUAL)/tgbdual_cpu.cpp \
 $(CORE_TGBDUAL)/tgbdual_gb.cpp \

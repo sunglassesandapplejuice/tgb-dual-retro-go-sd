@@ -34,7 +34,7 @@ extern "C" const uint16_t *host_core_ppu_frame(void) { return tgb_buffer; }
 
 extern "C" size_t host_core_state_size(void)
 {
-    return g_gb ? g_gb->get_state_size(GB_SAVESTATE_V1) : 0;
+    return g_gb ? g_gb->get_state_size(GB_SAVESTATE_CURRENT) : 0;
 }
 
 extern "C" int host_core_save_state(void *buf, size_t cap)

@@ -37,7 +37,7 @@
 /* --- Savestate layout decoding ------------------------------------------- */
 
 /*
- * Host-side view of gb::serialize(GB_SAVESTATE_V1).  Keeping this schema in
+ * Host-side view of gb::serialize(GB_SAVESTATE_CURRENT).  Keeping this schema in
  * the regression file avoids touching the core/porting code; build_layout()
  * only accepts a blob if the parsed regions consume it exactly, otherwise the
  * manifest falls back to just the whole-state digest.
@@ -117,6 +117,8 @@ static int build_layout(regress_region_t out[REGRESS_MAX_REGIONS],
         {"s.mbc", 13 + mbc_extra_len(cart_type)},
         {"s.lcd", 973},
         {"s.apu", 734},
+        /* apu_model_state: covered by SameSuite and by what games read back. */
+        {NULL, 132},
     };
     count = (int)(sizeof(fixed) / sizeof(fixed[0]));
     for (i = 0; i < count; i++) {
