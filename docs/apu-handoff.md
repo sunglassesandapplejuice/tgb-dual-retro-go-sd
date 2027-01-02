@@ -1,9 +1,9 @@
 # APU accuracy: handoff
 
-State on 2027-01-01. Next: catch-up APU emulation, then a growing subset of
-SameSuite's APU tests. Branch `experiments`, here and in `external/tgbdual-go`.
-
-Items marked *(by reading)* come from reading the code and have not been tested.
+State on 2027-01-02. Catch-up APU emulation is in place for everything the CPU can
+read, and all 63 SameSuite APU tests we target pass. Sound still comes from the old
+`render()`. Cost on the device is within the limits. Next: make APU writes cheaper,
+then decide whether sound should use the new model. Branch `experiments`, here and in `external/tgbdual-go`.
 
 ## Done so far
 
@@ -13,6 +13,9 @@ Items marked *(by reading)* come from reading the code and have not been tested.
 | `079656e` | Device APU profiler: `make APU_PROFILE=1`, `src/porting/apu_profile.cpp` |
 | `93e6c68` (submodule) | APU write queue 256 -> 768; no write is lost when it fills |
 | `048557f` | Submodule bump for the above |
+| `d02f79c` | SameSuite ROMs rebuilt as they were measured, see "SameSuite" |
+| `578ce66`..`fed410d` | CPU-visible model: NR52, DIV sequencer, PCM12, PCM34 wave, PCM34 noise |
+| `b1bc7a4` | DIV reads use the exact cycle of the access |
 
 The queue bug: Pokémon Yellow's speech makes up to 391 APU writes per frame and
 the device dropped those past 256. 768 covers the 735 writes per frame `render()`
@@ -58,94 +61,75 @@ The last two columns convert to 280 MHz and are approximate.
 
 ## How the APU works today
 
-`external/tgbdual-go/gb_core/tgbdual_apu.cpp` keeps two copies of the state:
+There are two independent models:
 
-- **`stat`**, seen by the CPU. Updated by `apu::write()`.
-- **`stat_cpy`**, used for sound. `render()` runs once per frame and replays the
-  write queue against it while producing 735 samples.
+- **`apu_model`** (`gb_core/tgbdual_apu_model.cpp`): what the CPU sees. NR52, PCM12,
+  PCM34, wave RAM and DIV reads come from it.
+- **`apu_snd`** (`gb_core/tgbdual_apu.cpp`): sound. `render()` runs once per frame and
+  replays the write queue against `stat_cpy` while producing 735 samples. `stat` is
+  its CPU-side twin; only old save states and the sound timing below still need it.
+
+`apu_model` catches up only on an APU write, a read of one of the registers above, a
+DIV write, a speed switch, a save state, and once per frame. Nothing runs per
+instruction. Catch-up jumps with divisions and only stops at DIV events (512 Hz) and
+sweep deadlines. LFSR steps are counted, then applied up to 14 at a time when PCM34
+is read or NR43 is written.
+
+`apu::access_clock()` gives the machine cycle of an access. It looks at the bytes
+before PC to recognise the instruction, so it costs nothing elsewhere. A data byte
+could in theory be mistaken for an opcode; the error would be one or two cycles.
+
+TIMA still uses `cpu::div_clock`, which has the time of the start of the instruction.
 
 Known gaps:
 
-1. `FF76`/`FF77` (PCM12/PCM34) always read 0 (`tgbdual_cpu.cpp:539`). Nearly every
-   SameSuite APU test reads one of them.
-2. NR52 reads gate channels 1 and 2 on `wav_vol`, and bits 4-6 read 0 instead of 1.
-   Channel-on bits also depend on the current volume; hardware does not do that.
-3. Length, envelope and sweep for `stat` advance only when the game writes an APU
-   register, so NR52 is stale if a game just polls it.
-4. Those clocks run from elapsed time, not from DIV. Writing DIV does not affect them.
-5. Waveform positions exist only inside `render()`, so nothing can answer a PCM12 read.
-6. `update()` has one `static counter` shared by the CPU-side and sound-side calls,
-   which probably disturbs envelope and sweep timing *(by reading)*.
-7. Duty/wave/LFSR positions are statics and are not in save states *(by reading)*.
-8. Registers read back the raw written byte, without the unused-bit masks
+1. Registers other than NR52 read back the raw written byte, without the unused-bit
+   masks, and are not cleared by powering the APU off.
+2. Sound only: `update()` has one `static counter` shared by the CPU-side and
+   sound-side calls, which probably disturbs envelope and sweep timing *(by reading)*.
+   Removing the CPU-side calls therefore changes the sound.
+3. Sound only: duty/wave/LFSR positions are statics and are not in save states
    *(by reading)*.
+4. A few DMG details are not covered by any test we run: wave RAM access while
+   channel 3 plays, and length counters while the APU is off. Corruption of wave RAM
+   by a retrigger is not emulated.
+5. A speed switch does not reset DIV.
 
-## Recommended design
+## Cost of the model
 
-Add a CPU-visible channel model that is brought up to date **only when needed**:
-before an APU write, an NR52/PCM12/PCM34 (or active wave RAM) read, a DIV write, a
-speed switch, and a save state. Nothing runs per instruction.
+Measured on the device on 2027-01-02 (340 MHz), against the 2027-01-01 logs. Cycles;
+percentages are of a 280 MHz frame, 4.67M cycles.
 
-Keep `render()` and its queue unchanged at first. Sound then stays identical, the
-PCM baselines protect it, and each step can be judged by SameSuite alone. Moving
-sound onto the new model is a separate, later decision with its own cost check.
+| | Before | After | Change |
+|---|---|---|---|
+| Write, Pokémon Yellow speech frame (391 writes) | 160 | 737 | +577 per write |
+| Same frame, worst APU | 447k | 688k | +242k, 5.2% (limit 6%) |
+| Same 300 frames, whole emulator, average | 2188k | 2253k | +65k, 1.4% |
+| All writes, average per frame, Donkey Kong Land | 1.0k | 8.4k | +7k, 0.2% (limit 3%) |
+| All writes, average per frame, Wario Land II | 0.9k | 4.0k | +3k, 0.1% |
+| Worst whole-emulator frame, Pokémon Yellow | 4517k | 4528k | not in a speech frame |
 
-Catch-up should jump, not loop: compute how many periods elapsed with a division
-for pulse and wave. Between two APU events, the only things to step are frame
-sequencer ticks (512 Hz) and the noise LFSR. Step the LFSR only when its output is
-read, and cap or skip ahead for long gaps.
+Within both limits, but speech frames are close to theirs. ITCM use is 43.6 KB of 64.
 
-### Timing trap to settle first
+The profiler's "apu" line includes NR52 reads and writes, but not DIV and PCM reads or
+DIV writes; those only show up in "emu".
 
-The CPU runs whole instructions: memory is accessed first, then `total_clock` and
-`div_clock` advance by the whole instruction. An APU access therefore sees the time
-at the *start* of its instruction. Real accesses happen in a specific machine cycle,
-e.g. start+8 clocks for `ldh a,[n]` and start+4 for `ld a,[hl]`. SameSuite resolves
-differences that small.
+## Next steps
 
-`tgbdual_lcd.cpp:247` already works around this with a fixed +8. For the APU, prefer
-an offset taken from the opcode, computed only on APU access.
+1. **Make writes cheaper** before adding any APU work. Where the 577 extra cycles go
+   has not been measured.
+2. **Decide whether sound should use the new model.** It already has every channel's
+   output; `render()` would need it at each sample, which is a different cost.
 
-In double speed, `total_clock` counts CPU clocks, so the APU sees half of them. The
-frame sequencer ticks on the falling edge of DIV bit 4 (`div_clock` bit 12), or bit 5
-(bit 13) in double speed.
+## SameSuite
 
-## Steps
+63 pass, 7 skipped; 4616 of 4616 result bytes correct. Tests for other hardware
+revisions stay `skip`; we target CPU-CGB-E.
 
-Commit each one separately, with `expected.tsv` updated. The expected gains are
-predictions.
-
-1. **NR52 reads.** Return real channel status (on/off by trigger, length, DAC and
-   sweep overflow), with bits 4-6 set.
-2. **DIV-driven frame sequencer with catch-up.** Length, envelope and sweep from
-   `div_clock`; handle DIV writes and the double-speed bit. First targets need no
-   PCM register: `div_write_trigger`, `div_write_trigger_10`,
-   `channel_1_sweep_restart_2`.
-3. **PCM12 for pulse channels: volume only, then duty phase.** Targets in order:
-   `channel_2_volume`, `channel_*_volume_div`, `div_*_volume*`, `channel_1_sweep`,
-   then `channel_{1,2}_duty`, `_align`, `_align_cpu`, `_delay`, `_duty_delay`.
-4. **PCM34 for wave.** `channel_3_first_sample`, `_delay`, `_freq_change_delay`,
-   `_restart_*`, `_shift_*`, `_wave_ram_*`.
-5. **PCM34 for noise.** `channel_4_lfsr*` first, then `_delay`, `_align`,
-   `_freq_change`, `_equivalent_frequencies`.
-6. **Review.** Profile on the device, then decide whether sound should use the new
-   model.
-
-Leave for last, or skip: `*_nrx2_glitch`, `*_nrx2_speed_change`,
-`*_freq_change_timing-cgbDE`, `channel_3_and_glitch`. They cover obscure behaviour.
-Tests for other hardware revisions stay `skip`; we target CPU-CGB-E.
-
-## SameSuite baseline
-
-2 pass, 61 fail, 7 skipped; 1726 of 4616 result bytes correct. Use the byte count to
-see progress before a test fully passes.
-
-- `channel_3_stop_delay` is a weak pass: it expects only zeros, which is what the
-  PCM34 stub returns. It may fail once PCM34 works; that is not a real regression.
-- `channel_3_wave_ram_dac_on_rw` is the only meaningful pass.
-- Near misses: `channel_3_restart_stop_delay` 7/8, `channel_3_wave_ram_locked_write`
-  128/144, `channel_3_restart_during_delay` 26/32, `channel_{1,2}_align_cpu` 39/48.
-  Many of those bytes may match only because the expected value is zero.
+- The expected results were measured on ROMs assembled by an old RGBDS, which turned
+  `ld [$FFxx], a` into the one-cycle-shorter `ldh`. `samesuite.py` applies the same
+  change to the sources. Without it, tests that write DIV this way are shifted by one cycle.
+- `channel_3_stop_delay` is a weak pass: it expects only zeros.
 
 ## Rules for each change
 
@@ -157,7 +141,10 @@ see progress before a test fully passes.
   the `version` handling in `gb::serialize()`.
 - Baselines use no input. To check sound in later scenes, compare the PCM of the old
   and new builds with scripted button presses, as was done for the queue fix.
-- Profile on the device after steps 2, 3 and 5.
+- `apu_model_state` is saved as is. Changing it requires a new save-state version and
+  the matching size in `host/host_regress.c`. It is not hashed in the game baselines.
+- Catching up in one jump must equal catching up tick by tick. This was checked with a
+  throwaway fuzzer comparing two `apu_model` instances.
 
 ## gwemu notes
 
